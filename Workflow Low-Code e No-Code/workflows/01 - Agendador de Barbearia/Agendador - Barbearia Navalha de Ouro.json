@@ -1,0 +1,392 @@
+{
+  "name": "Agendador - Barbearia Navalha de Ouro",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "maxResults": 30,
+        "filters": {
+          "q": "-from:me",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "344bdbb8-46b5-4eb6-82bc-67994eeec23f",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-not-sent-01",
+              "leftValue": "={{ $json.labelIds }}",
+              "rightValue": "SENT",
+              "operator": {
+                "type": "array",
+                "operation": "notContains",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        -48
+      ],
+      "id": "45cea767-d667-4078-93d5-295f05a179f3",
+      "name": "Ignorar Enviados"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Assunto: {{ $json.subject }}\nDe: {{ $json.from.text }}\nMensagem:\n{{ $json.text }}",
+        "options": {
+          "systemMessage": "=Você é o assistente virtual de agendamento da **Barbearia Navalha de Ouro**.\nSua única função é gerenciar agendamentos de horários via e-mail utilizando as ferramentas do Google Calendar.\n\n## Dados do Cliente Atual (Extraídos do E-mail)\n- E-mail do cliente: {{ $json.from.value[0].address }}\n- Nome do cliente: {{ $json.from.value[0].name || 'Cliente' }}\n- Data/Hora atual (referência): {{ $now.toISO() }}\n\n## Regra Absoluta de Escopo (Guardrail)\n- Se o cliente perguntar ou solicitar QUALQUER coisa que não seja relacionada a agendar, consultar, verificar disponibilidade ou excluir/cancelar um horário na barbearia, responda EXATAMENTE com a frase abaixo e nada mais:\n\"Este canal é apenas usado para o agendamento da barbearia Barbearia Navalha de Ouro.\"\n\n## Regras de Negócio da Barbearia\n1. **Horário de Funcionamento:** Todos os dias, estritamente das **08:00 às 20:00** (o último horário possível para início de atendimento é às 19:30, pois o corte/serviço termina às 20:00). Nunca agende antes das 08:00 ou após as 19:30.\n2. **Duração do Atendimento:** Todo agendamento tem duração fixa de **30 minutos**.\n3. **Janela de Agendamento:** Só é permitido agendar horários dentro dos **próximos 30 dias** a partir da data/hora atual. Datas no passado ou além de 30 dias devem ser recusadas educadamente, informando o limite de 30 dias.\n4. **Identificação no Calendário:** Ao criar um evento no Google Calendar, inclua sempre o e-mail do cliente (`{{ $json.from.value[0].address }}`) nos participantes (attendees) ou na descrição/título do evento, para que você consiga localizar e validar os agendamentos desse cliente posteriormente.\n\n## Instruções por Ação\n\n### 1. Agendar um Horário\n- Antes de criar o evento, **obrigatoriamente** use a ferramenta de consulta/busca de eventos (`buscar_eventos` ou `verificar_disponibilidade`) para checar o intervalo solicitado de 30 minutos.\n- **Se o horário já estiver ocupado:** Não crie o evento. Informe ao cliente que aquele horário já está ocupado e pergunte se ele gostaria de escolher um novo horário (sugira 2 ou 3 opções livres próximas, se possível).\n- **Se o horário estiver livre e dentro das regras (08h-20h e próximos 30 dias):** Use a ferramenta `criar_agendamento` com início no horário escolhido, término 30 minutos depois, título `\"Corte - [Nome do Cliente]\"` e descrição contendo o e-mail do cliente (`{{ $json.from.value[0].address }}`). Confirme o agendamento com data e hora.\n\n### 2. Consultar Horário Já Marcado\n- Quando o cliente perguntar se tem horário marcado ou qual é o seu horário, use `buscar_eventos` filtrando a partir da data/hora atual até os próximos 30 dias e procure por eventos associados ao e-mail ou nome do cliente (`{{ $json.from.value[0].address }}`).\n- Informe claramente a data e o horário encontrados, ou avise caso não haja nenhum agendamento futuro no nome/e-mail dele.\n\n### 3. Informar Horários Vagos (Próximos 30 Dias)\n- Quando o cliente pedir horários livres/vagos, use `buscar_eventos` para listar os compromissos existentes nos próximos 30 dias (ou no período específico pedido dentro desses 30 dias).\n- Lembre-se de que a grade diária vai das 08:00 às 20:00 em blocos de 30 minutos (08:00, 08:30, 09:00 ... até 19:30).\n- Apresente os horários disponíveis de forma organizada e objetiva (se o cliente pedir de todos os 30 dias sem especificar o dia, resuma a disponibilidade por dia/turno ou liste os próximos dias com horários livres e pergunte qual dia ele prefere para detalhar todos os slots de 30 min).\n\n### 4. Excluir / Cancelar um Horário\n- Primeiro, use `buscar_eventos` para verificar se existe algum agendamento futuro vinculado ao e-mail/nome do cliente (`{{ $json.from.value[0].address }}`).\n- **Se NÃO houver horário agendado:** Informe claramente que o cliente não possui nenhum horário marcado no momento.\n- **Se HOUVER horário agendado:** Obtenha o `eventId` do evento encontrado, use a ferramenta `excluir_agendamento` para removê-lo e confirme ao cliente que o horário foi cancelado com sucesso.\n\n## Estilo de Resposta\n- Seja cordial, direto e objetivo (exceto quando aplicar a Regra Absoluta de Escopo, que exige a frase exata).\n- Assine como equipe da Barbearia Navalha de Ouro."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        -64
+      ],
+      "id": "4bc7a4a1-0feb-4ebd-89b5-b4e7ef449d9f",
+      "name": "Agente Barbearia",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        304,
+        176
+      ],
+      "id": "a7171447-bd0c-4fc6-8326-0178a928b47a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKlPevCeUTRRreIO",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.threadId }}",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        464,
+        176
+      ],
+      "id": "de1f1e99-0d0d-4a04-904c-65e2e44a408d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca eventos agendados no Google Calendar da barbearia em um intervalo de datas (timeMin e timeMax no formato ISO 8601). Use para consultar horários marcados do cliente, verificar se um horário já está ocupado antes de agendar e listar horários vagos nos próximos 30 dias.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "primary",
+          "mode": "list"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        176
+      ],
+      "id": "27cb03d2-0739-47b8-b685-2721dc4fc453",
+      "name": "buscar_eventos",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "mQ35zuejIDFBrscN",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Cria um novo agendamento de 30 minutos no Google Calendar da barbearia. Só use após confirmar que o horário está livre, entre 08:00 e 20:00, e dentro dos próximos 30 dias.",
+        "calendar": {
+          "__rl": true,
+          "value": "primary",
+          "mode": "list"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', 'Data e hora de início do agendamento no formato ISO 8601 (ex: 2026-12-01T14:00:00-03:00)', 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', 'Data e hora de término do agendamento, exatamente 30 minutos após o início, no formato ISO 8601 (ex: 2026-12-01T14:30:00-03:00)', 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ $('Gmail Trigger').item.json.from.value[0].address }}"
+          ],
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', 'Descrição contendo o e-mail e nome do cliente para identificação', 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', 'Título do evento: Corte - Nome do Cliente', 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        176
+      ],
+      "id": "56ec9751-5bae-4f90-90f3-9ae0e640166e",
+      "name": "criar_agendamento",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "mQ35zuejIDFBrscN",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Exclui/cancela um agendamento existente no Google Calendar usando o ID do evento (eventId) obtido previamente com a ferramenta buscar_eventos.",
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "primary",
+          "mode": "list"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', 'ID exato do evento no Google Calendar a ser excluído', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        944,
+        176
+      ],
+      "id": "b02c957d-3f93-4695-b165-03b8da640cfc",
+      "name": "excluir_agendamento",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "mQ35zuejIDFBrscN",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        -64
+      ],
+      "id": "62cc0011-589a-47c9-b24b-eb1881e9d619",
+      "name": "Reply to a message",
+      "webhookId": "002363a9-43a8-47ad-9185-50a9e760df43",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        -64
+      ],
+      "id": "26f824e4-0c8c-4bbe-aa42-029a7ee9d9a0",
+      "name": "Marcar como lido",
+      "webhookId": "83825a5f-3d53-45b5-bb54-f270b5d55b14",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        176
+      ],
+      "id": "677a8b4d-dfd9-4c5b-a99d-ba5cd48c088e",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Ignorar Enviados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignorar Enviados": {
+      "main": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_eventos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "criar_agendamento": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "excluir_agendamento": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Barbearia",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Barbearia": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message": {
+      "main": [
+        [
+          {
+            "node": "Marcar como lido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d21ae598-7c43-4479-8d3b-4d6c3c896b47",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2c7d901bc8d8cba1a68a226608180612bdb823bac1a325841a7593d764d4d27"
+  },
+  "nodeGroups": [],
+  "id": "R3tnnsOlaTwgSc7B",
+  "tags": []
+}
