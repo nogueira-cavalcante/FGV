@@ -1,0 +1,538 @@
+{
+  "name": "02 - Aprovador de Compras da Nova Vértice",
+  "nodes": [
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"dados_completos\": true,\n  \"material\": \"Cadeira ergonômica\",\n  \"quantidade\": 2,\n  \"valor_total\": 480.00,\n  \"itens_faltantes\": \"\"\n}"
+      },
+      "id": "e78f1b5f-9541-4f24-9dce-119c20dcbfcc",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.output.dados_completos }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ba1cbbc5-20a4-455b-b7a2-d587a8fb8de1",
+      "name": "Dados Completos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Recebimento de e-mail').item.json.id }}",
+        "emailType": "text",
+        "message": "=Olá,\nEsse canal é de uso exclusivo para solicitações de compras de materiais. Não foi possível processar a sua solicitação de compra porque faltam as seguintes informações obrigatórias:\n\n{{ $json.output.itens_faltantes}}\n\nPor favor, envie um novo e-mail contendo o nome do material, a quantidade e o valor total em reais (R$) para darmos andamento a compra.\n\nAtenciosamente,\nDiretoria de Compra de Materiais",
+        "options": {}
+      },
+      "id": "b6cb2674-f5f6-4b03-9af5-6beb00b4271f",
+      "name": "Responder: Dados Faltando",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        832,
+        400
+      ],
+      "webhookId": "bf6edf26-6fcd-4d6b-81c1-845736251983",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-valor",
+              "leftValue": "={{ $json.output.valor_total }}",
+              "rightValue": 500,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b7caa5f-c098-4802-94c0-531503617a90",
+      "name": "Valor <= R$ 500?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1_ovOtcT12UgwnbTpghTZYsYoPPjANmmjnVIqK4QjU-0/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Compras Aprovadas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_ovOtcT12UgwnbTpghTZYsYoPPjANmmjnVIqK4QjU-0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Nome do Material": "={{ $json.output.material }}",
+            "Quantidade": "={{ $json.output.quantidade }}",
+            "Valor Total": "={{ $json.output.valor_total }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nome do Material",
+              "displayName": "Nome do Material",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantidade",
+              "displayName": "Quantidade",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Valor Total",
+              "displayName": "Valor Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "082856af-8b58-4fd2-905b-9b6e34a65788",
+      "name": "Salvar: Aprovadas Automaticamente",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Recebimento de e-mail').item.json.id }}",
+        "emailType": "text",
+        "message": "=Olá,\n\nSua solicitação de compra foi aprovada automaticamente e já foi providenciada!\n\nResumo do pedido:\n- Material: {{ $('Agente de IA - Triagem').item.json.output.material }}\n- Quantidade: {{ $('Agente de IA - Triagem').item.json.output.quantidade }}\n- Valor Total: R$ {{ $('Agente de IA - Triagem').item.json.output.valor_total }}\n\nAtenciosamente,\nDiretoria de Compras de Materiais",
+        "options": {}
+      },
+      "id": "6c62673c-e28e-4f02-9c23-3642cf89295f",
+      "name": "Responder: Compra Providenciada",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1264,
+        0
+      ],
+      "webhookId": "3a70beec-365c-480b-869d-2b742ba2fc4e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1_ovOtcT12UgwnbTpghTZYsYoPPjANmmjnVIqK4QjU-0/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 829405734,
+          "mode": "list",
+          "cachedResultName": "Compras Pendentes de Aprovação",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_ovOtcT12UgwnbTpghTZYsYoPPjANmmjnVIqK4QjU-0/edit#gid=829405734"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Nome do Material": "={{ $json.output.material }}",
+            "Quantidade": "={{ $json.output.quantidade }}",
+            "Valor Total": "={{ $json.output.valor_total }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nome do Material",
+              "displayName": "Nome do Material",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantidade",
+              "displayName": "Quantidade",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Valor Total",
+              "displayName": "Valor Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "fe9c42e0-7b57-48e3-9aca-113137451242",
+      "name": "Salvar: Pendentes de Aprovação",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        240
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Recebimento de e-mail').item.json.id }}",
+        "emailType": "text",
+        "message": "=Olá,\n\nRecebemos sua solicitação de compra. Como o valor total ultrapassa R$ 500,00, o pedido foi encaminhado para aprovação.\n\nResumo do pedido:\n- Material: {{ $('Agente de IA - Triagem').item.json.output.material }}\n- Quantidade: {{ $('Agente de IA - Triagem').item.json.output.quantidade }}\n- Valor Total: R$ {{ $('Agente de IA - Triagem').item.json.output.valor_total }}\n\nAtenciosamente, \nDiretoria de Compra de Materiais",
+        "options": {}
+      },
+      "id": "9d76c90d-e46f-454d-89fb-d741a90d985e",
+      "name": "Responder: Encaminhado para Aprovação",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1280,
+        240
+      ],
+      "webhookId": "51a660b3-6756-4e15-9ef7-fc8aab6ecbeb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Recebimento de e-mail').item.json.id }}"
+      },
+      "id": "3ac25411-d19d-4e3a-ada9-38d9467392ad",
+      "name": "Marcar Mensagem como Lida",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1616,
+        400
+      ],
+      "webhookId": "45ab5d30-da25-4b31-8cb8-eb7755083746",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        416
+      ],
+      "id": "d2d13a5c-edca-4078-9550-285d4fbe5cf6",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKlPevCeUTRRreIO",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analise o seguinte e-mail de solicitação de compra:\n\nAssunto:\n{{ $json.headers.subject }}\n\nCorpo do e-mail:\n{{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Você é um assistente especialista de triagem de compras.\nExtraia do e-mail as seguintes informações:\n1)\tnome do material;\n2)\tquantidade solicitada\n3)\tvalor total em reais brasileiros (apenas o número decimal, ex: 450.50).\n# Regras\n1.\tVerifique se TODAS as três informações estão presentes e claras. \n2.\tA quantidade solicitada e o valor em reais pode estar por extenso: Por exemplo, dez canetas por dez reais é igual a 10 canetas por 10 reais.\n3.\tSe faltar alguma informação ou não estiver clara, defina “dados_completos” como false e liste claramente em “itens_faltantes” o que o usuário precisa informar.\n4.\tCaso todas as informações estejam presentes, “dados_completos” deve ser true e “'itens_faltantes” vazio."
+        }
+      },
+      "id": "5856a4bd-4042-46e3-bf8e-f08169a23da5",
+      "name": "Agente de IA - Triagem",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        240,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        208
+      ],
+      "id": "5f37786f-df58-4ccf-9db7-d0bbdce11675",
+      "name": "Recebimento de e-mail",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agente de IA - Triagem",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dados Completos?": {
+      "main": [
+        [
+          {
+            "node": "Valor <= R$ 500?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: Dados Faltando",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valor <= R$ 500?": {
+      "main": [
+        [
+          {
+            "node": "Salvar: Aprovadas Automaticamente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Salvar: Pendentes de Aprovação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar: Aprovadas Automaticamente": {
+      "main": [
+        [
+          {
+            "node": "Responder: Compra Providenciada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar: Pendentes de Aprovação": {
+      "main": [
+        [
+          {
+            "node": "Responder: Encaminhado para Aprovação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder: Dados Faltando": {
+      "main": [
+        [
+          {
+            "node": "Marcar Mensagem como Lida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder: Compra Providenciada": {
+      "main": [
+        [
+          {
+            "node": "Marcar Mensagem como Lida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder: Encaminhado para Aprovação": {
+      "main": [
+        [
+          {
+            "node": "Marcar Mensagem como Lida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de IA - Triagem",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de IA - Triagem": {
+      "main": [
+        [
+          {
+            "node": "Dados Completos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recebimento de e-mail": {
+      "main": [
+        [
+          {
+            "node": "Agente de IA - Triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "627f1e07-8705-4614-b62a-89a9a7cc7d5f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2c7d901bc8d8cba1a68a226608180612bdb823bac1a325841a7593d764d4d27"
+  },
+  "nodeGroups": [],
+  "id": "Re01m9ahMNR0L4ks",
+  "tags": []
+}

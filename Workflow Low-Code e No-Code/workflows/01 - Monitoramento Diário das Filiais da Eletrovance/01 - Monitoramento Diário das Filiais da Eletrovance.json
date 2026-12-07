@@ -1,0 +1,499 @@
+{
+  "name": "01 - Monitoramento Diário das Filiais da Eletrovance",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 19
+            }
+          ]
+        }
+      },
+      "id": "c5c153c6-54a1-459f-9907-2f431b466923",
+      "name": "Disparo Diário",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1ia4i1rJpnrWQD3vbD2ZABK3P80YagSP18-7gtnM86Qo/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ia4i1rJpnrWQD3vbD2ZABK3P80YagSP18-7gtnM86Qo/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "6be305d1-c739-4684-8dfd-3bc68cfd91e0",
+      "name": "Gerente das Filiais",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1ZNOWKDFFHXTAPV-Hdmbn0dq-FxoRc3Czup3T4Lm2TIY/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZNOWKDFFHXTAPV-Hdmbn0dq-FxoRc3Czup3T4Lm2TIY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "7e682efb-7e2c-472e-b26c-e5745e152e9d",
+      "name": "Informações das Filiais",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1GYk7-pBs3kIEhXgK7Ucn0zJ0llW985N3Oo81_2SzP8g/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1GYk7-pBs3kIEhXgK7Ucn0zJ0llW985N3Oo81_2SzP8g/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "1d9ad749-e912-4085-889e-91083f800c7c",
+      "name": "Vendas Diárias das Filiais",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "ID Filial",
+        "options": {}
+      },
+      "id": "0ce52ffb-5c8f-40ed-a028-28ac32882e86",
+      "name": "Merge Vendas + Meta",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        528,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "ID Filial",
+        "options": {}
+      },
+      "id": "50b25136-398c-45d5-bd69-5654bdf5fa0f",
+      "name": "Merge Geral",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        768,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-01",
+              "leftValue": "={{ Number(String($json['Faturamento do Dia']).replace(/[^\\d,-]/g, '').replace(',', '.')) }}",
+              "rightValue": "={{ Number(String($json['Meta de Faturamento Diário']).replace(/[^\\d,-]/g, '').replace(',', '.')) }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "16051029-3ce2-46db-b788-1979eb8208e6",
+      "name": "Não Bateu a Meta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "=filiais_abaixo_meta_{{ $now.format('yyyy-MM-dd') }}.xlsx"
+        }
+      },
+      "id": "916d65a0-c49b-43fc-b65b-86d6c659b014",
+      "name": "Gerar Planilha Anexo",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1456,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "nogueira.cavalcante.fgv@gmail.com",
+        "subject": "=Relatório Diário - Filiais abaixo da meta ({{ $now.format('dd/MM/yyyy') }})",
+        "emailType": "text",
+        "message": "Prezado diretor,\n\nEm anexo segue a relação de filiais que não bateram a meta de hoje.",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "id": "0e65d458-b238-43d7-9fe5-f84dbda88558",
+      "name": "Enviar E-mail Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1664,
+        288
+      ],
+      "webhookId": "0b0b7273-c283-4801-8403-faa373eb0d61",
+      "notesInFlow": false,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HJv5siE8exijmVhK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Z7-vh4OGknUCWHshGln7-ociss-PYTJBpWCImcDXkH0/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Z7-vh4OGknUCWHshGln7-ociss-PYTJBpWCImcDXkH0/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "4d74dd35-a089-48b0-b225-7bd1f4b2e05d",
+      "name": "Meta de Faturamento Diário das Filiais",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        608
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "['ID Filial']",
+        "options": {}
+      },
+      "id": "a9afaa36-24c7-45a7-85aa-07ac527238d0",
+      "name": "Merge - Gerente das Filiais + Info das Filiais",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        528,
+        96
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        464
+      ],
+      "id": "0fffca9f-a5dc-430e-8712-910ffed83075",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7021a349-e06e-479e-bdce-e5b29531cde4",
+              "name": "Cidade da Filial",
+              "value": "={{ $json['Cidade Filial'] }}",
+              "type": "string"
+            },
+            {
+              "id": "02a8134e-5667-4f7e-b0d7-aeff80598477",
+              "name": "UF da Filial",
+              "value": "={{ $json['UF Filial'] }}",
+              "type": "string"
+            },
+            {
+              "id": "f8f760d8-1f32-4828-aa9b-7351e9094cb8",
+              "name": "Gerente",
+              "value": "={{ $json.Gerente }}",
+              "type": "string"
+            },
+            {
+              "id": "cc7cfe4b-d8a5-42f9-97d3-de6b0e3ee881",
+              "name": "Faturamento do Dia",
+              "value": "={{ $json['Faturamento do Dia'] }}",
+              "type": "string"
+            },
+            {
+              "id": "81f650f6-71d7-40eb-9246-913c52278b3f",
+              "name": "Meta de Faturamento Diário",
+              "value": "={{ $json['Meta de Faturamento Diário'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a18cd48c-7ef8-496f-a5cc-eaf4ea8ca16e",
+              "name": "Percentual Abaixo da Meta",
+              "value": "={{ (() => {   const num = (v) => Number(String(v || 0).replace(/[^\\d,-]/g, '').replace(',', '.'));   const fat = num($json['Faturamento do Dia']);   const meta = num($json['Meta de Faturamento Diário']);   if (!meta || meta <= 0) return 0;   return Number((((meta - fat) / meta) * 100).toFixed(2)); })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "include": "=all",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1232,
+        288
+      ],
+      "id": "b0bd5150-fd97-449d-b035-8058b8ad577c",
+      "name": "Criar Percentual Abaixo da Meta"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Disparo Diário": {
+      "main": [
+        [
+          {
+            "node": "Gerente das Filiais",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Informações das Filiais",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Vendas Diárias das Filiais",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Meta de Faturamento Diário das Filiais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerente das Filiais": {
+      "main": [
+        [
+          {
+            "node": "Merge - Gerente das Filiais + Info das Filiais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Informações das Filiais": {
+      "main": [
+        [
+          {
+            "node": "Merge - Gerente das Filiais + Info das Filiais",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Vendas Diárias das Filiais": {
+      "main": [
+        [
+          {
+            "node": "Merge Vendas + Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Vendas + Meta": {
+      "main": [
+        [
+          {
+            "node": "Merge Geral",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Geral": {
+      "main": [
+        [
+          {
+            "node": "Não Bateu a Meta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Não Bateu a Meta?": {
+      "main": [
+        [
+          {
+            "node": "Criar Percentual Abaixo da Meta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Planilha Anexo": {
+      "main": [
+        [
+          {
+            "node": "Enviar E-mail Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta de Faturamento Diário das Filiais": {
+      "main": [
+        [
+          {
+            "node": "Merge Vendas + Meta",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge - Gerente das Filiais + Info das Filiais": {
+      "main": [
+        [
+          {
+            "node": "Merge Geral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Percentual Abaixo da Meta": {
+      "main": [
+        [
+          {
+            "node": "Gerar Planilha Anexo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d8395c88-07ff-46b9-b970-fb15a778a200",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2c7d901bc8d8cba1a68a226608180612bdb823bac1a325841a7593d764d4d27"
+  },
+  "nodeGroups": [],
+  "id": "5E6ZjPJbEtAFu3FQ",
+  "tags": []
+}
