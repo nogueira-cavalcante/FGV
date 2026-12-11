@@ -1,0 +1,598 @@
+{
+  "name": "04 - Triagem e Extração de Petições Iniciais",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9522f93a-34f3-4a30-8798-1e7eeec384b4",
+      "name": "Loop por Documento",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        208,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "db2c4755-54ae-43d6-b3fb-bb69ad211665",
+      "name": "Baixar PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        416,
+        208
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "F9XO2b6sQWE1jacL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "'1Ze-58r_-xiBh-xdOVx2bdyyiT2Sl6qzz' in parents and mimeType = 'application/pdf' and trashed = false",
+        "returnAll": true,
+        "filter": {},
+        "options": {}
+      },
+      "id": "0432c562-7b94-497b-831a-ae0d2e932e9c",
+      "name": "Listar PDFs na pasta",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -64,
+        320
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "F9XO2b6sQWE1jacL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-peticao",
+              "leftValue": "={{ $json.output.is_peticao_inicial }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1cad6dcb-57da-4b73-9857-7f82a66c1419",
+      "name": "É petição inicial?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1296,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1hN0G8vtvTBq6VtqQiSctkF7dLW8qqYni8RlAf3RG0Ow/edit?gid=1923367010#gid=1923367010",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1923367010,
+          "mode": "list",
+          "cachedResultName": "Outros",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hN0G8vtvTBq6VtqQiSctkF7dLW8qqYni8RlAf3RG0Ow/edit#gid=1923367010"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Nome do arquivo": "={{ $('Baixar PDF').item.json.name }}",
+            "Descrição do agente de IA": "={{ $('Agente de triagem').item.json.output.motivo }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nome do arquivo",
+              "displayName": "Nome do arquivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Descrição do agente de IA",
+              "displayName": "Descrição do agente de IA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5f878488-3a2b-4fd9-b1fa-076e2ae864f3",
+      "name": "Salvar Outros",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1520,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Texto do documento:\n{{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Analise o documento e classifique se ele e uma PETIÇÃO INICIAL.\n\nUma petição inicial deve conter ou evidenciar os seguintes elementos:\n1. Endereçamento: indicação do juízo ou tribunal ao qual a ação e dirigida.\n2. Qualificação do autor: nome completo, estado civil, profissao, CPF ou CNPJ.\n3. Qualificação do réu: nome ou razão social, CPF ou CNPJ (se conhecido), endereço e demais informações de identificação disponíveis.\n4. Fatos: descrição dos acontecimentos que deram origem ao conflito.\n5. Fundamentos jurídicos: argumentação jurídica que demonstra por que o autor entende ter direito ao que está solicitando.\n6. Pedidos: descrição clara do que o autor deseja que o juiz determine.\n7. Valor da causa: valor econômico atribuído a demanda, conforme os critérios legais.\n\nResponda EXCLUSIVAMENTE com um JSON válido no formato:\n{\n  \"is_peticao_inicial\": true ou false,\n  \"motivo\": \"resumo curto da classificacao\"\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        880,
+        208
+      ],
+      "id": "2e62e276-c7b6-473d-8129-1509a8bb6f2b",
+      "name": "Agente de triagem"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Considere o documento abaixo:\n{{ $('Extrair texto do PDF').item.json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Você é um especialista jurídico. Sua \n\nExtraia as informações da petição inicial abaixo e retorne EXCLUSIVAMENTE um JSON válido com estas chaves exatas:\n{\n  \"numero_processo\": \"identificador único do processo\",\n  \"enderecamento\": \"juízo ou tribunal ao qual a ação é dirigida\",\n  \"nome_autor\": \"nome completo do autor\",\n  \"documento_autor\": \"CPF ou CNPJ do autor\",\n  \"fatos\": \"resumo objetivo dos fatos que deram origem ao conflito\",\n  \"fundamentos_juridicos\": \"resumo dos fundamentos jurídicos apresentados\",\n  \"pedidos\": \"descrição clara dos pedidos formulados\",\n  \"valor_causa\": \"valor econômico atribuído a causa\"\n}\n\nSe algum campo não constar no texto, preencha com \"Não informado\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1616,
+        128
+      ],
+      "id": "246d0dc1-9802-4138-91df-699a34da7f0b",
+      "name": "Agente extrator"
+    },
+    {
+      "parameters": {},
+      "id": "05b2e515-c4ae-4b6c-ad87-318173bd878c",
+      "name": "Trigger manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "2b97a982-d78f-4f3a-9c27-3b2320af4c12",
+      "name": "Extrair texto do PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        656,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        416
+      ],
+      "id": "986a6b1a-0c10-4a3e-90cc-38c8c591c628",
+      "name": "Modelo Gemini de agente de triagem",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKlPevCeUTRRreIO",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        352
+      ],
+      "id": "37540fa9-a17f-496f-b770-72b6f3c9d04c",
+      "name": "Modelo Gemini de Agente extrator",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKlPevCeUTRRreIO",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"numero_processo\": \"10111001-11.2020.8.20.1001\",\n  \"enderecamento\": \"Comarca São Paulo\",\n  \"nome_autor\": \"João Barros da Fonseca\",\n  \"documento_autor\": \"111.222.333-99\",\n  \"fatos\": \"Cobrança mensal indevida\",\n  \"fundamentos_juridicos\": \"Em tese, incidem os deveres de informação e boa-fé, bem como a responsabilidade do fornecedor por falha na prestação do serviço\",\n  \"pedidos\": \"declaração de inexistência da contratação e do débito\",\n  \"valor_causa\": \"R$ 10.000,00\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1760,
+        352
+      ],
+      "id": "1458d8d1-70e7-46a2-a726-3f6cded2f0f8",
+      "name": "Parser JSON - Agente extrator"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_peticao_inicial\": true,\n  \"motivo\": \"Contém todos os elementos de uma petição inicial.\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1072,
+        416
+      ],
+      "id": "4125a8e7-0fc9-4125-bbcb-ede037c74180",
+      "name": "Parser JSON - agente de triagem"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1hN0G8vtvTBq6VtqQiSctkF7dLW8qqYni8RlAf3RG0Ow/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Petições Iniciais"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Número do processo": "={{ $json.output.numero_processo }}",
+            "Endereçamento": "={{ $json.output.enderecamento }}",
+            "Nome do autor": "={{ $json.output.nome_autor }}",
+            "Documento do autor": "={{ $json.output.documento_autor }}",
+            "Fatos": "={{ $json.output.fatos }}",
+            "Fundamentos jurídicos": "={{ $json.output.fundamentos_juridicos }}",
+            "Pedidos": "={{ $json.output.pedidos }}",
+            "Valor da causa": "={{ $json.output.valor_causa }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Número do processo",
+              "displayName": "Número do processo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Endereçamento",
+              "displayName": "Endereçamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Nome do autor",
+              "displayName": "Nome do autor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Documento do autor",
+              "displayName": "Documento do autor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fatos",
+              "displayName": "Fatos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fundamentos jurídicos",
+              "displayName": "Fundamentos jurídicos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pedidos",
+              "displayName": "Pedidos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Valor da causa",
+              "displayName": "Valor da causa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7ee384f5-b758-4917-9217-1f876178c5c2",
+      "name": "Salvar Petições Iniciais",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1984,
+        384
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YnwTvFMLDHDLsPl2",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Loop por Documento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Baixar PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar PDF": {
+      "main": [
+        [
+          {
+            "node": "Extrair texto do PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar PDFs na pasta": {
+      "main": [
+        [
+          {
+            "node": "Loop por Documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É petição inicial?": {
+      "main": [
+        [
+          {
+            "node": "Agente extrator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Salvar Outros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar Outros": {
+      "main": [
+        [
+          {
+            "node": "Loop por Documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de triagem": {
+      "main": [
+        [
+          {
+            "node": "É petição inicial?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger manual": {
+      "main": [
+        [
+          {
+            "node": "Listar PDFs na pasta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair texto do PDF": {
+      "main": [
+        [
+          {
+            "node": "Agente de triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Gemini de agente de triagem": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de triagem",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Gemini de Agente extrator": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente extrator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser JSON - Agente extrator": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agente extrator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser JSON - agente de triagem": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agente de triagem",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar Petições Iniciais": {
+      "main": [
+        [
+          {
+            "node": "Loop por Documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente extrator": {
+      "main": [
+        [
+          {
+            "node": "Salvar Petições Iniciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6140e0de-1c99-432e-9f01-ed124c084c4f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2c7d901bc8d8cba1a68a226608180612bdb823bac1a325841a7593d764d4d27"
+  },
+  "nodeGroups": [],
+  "id": "5ZkK1ltIZbTLcsJk",
+  "tags": []
+}
